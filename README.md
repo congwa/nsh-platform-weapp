@@ -2,7 +2,7 @@
 
 [Native Shell](https://github.com/longbridge/nsh)（nsh）的微信小程序平台：现有的 TSX 应用不改界面代码，用 `nsh package --target weapp` 生成小程序工程。
 
-`nsh/base` 的组件不用重写。界面由官方的引擎（wasm）计算和排版，本项目负责把结果显示成小程序的页面，把触摸和微信的能力交回引擎。没有用到 Taro 等小程序框架。
+`nsh/base` 的组件不用重写。界面由官方的引擎（wasm）计算和排版，本项目负责把结果显示成小程序的页面，把触摸和微信的能力交回引擎。
 
 ## 使用
 
