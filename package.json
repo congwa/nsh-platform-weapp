@@ -1,0 +1,38 @@
+{
+  "name": "nsh-platform-weapp",
+  "version": "0.1.0",
+  "description": "Native Shell (NSH) 的微信小程序平台",
+  "type": "module",
+  "bin": {
+    "nsh-platform-weapp": "bin/nsh-platform-weapp.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "runtime",
+    "nsh.json",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "npm run check && node --test test/unit/*.test.mjs",
+    "test:app": "node --test test/app/*.test.mjs"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/congwa/nsh-platform-weapp.git"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "glass-easel": "^1.3.0",
+    "glass-easel-miniprogram-adapter": "^1.3.0",
+    "glass-easel-template-compiler": "^1.3.0"
+  }
+}

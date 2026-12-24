@@ -1,0 +1,1 @@
+<view class="meter" bindtap="add"><text>计数 {{props.value}}</text></view>

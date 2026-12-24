@@ -1,0 +1,14 @@
+nsh-platform-weapp
+
+本项目按 Apache License 2.0 发布，见 LICENSE。
+
+参考和包含的其他作品：
+
+- nsh-platform-miniprogram（https://github.com/huacnlee/nsh-platform-miniprogram）
+  Copyright 2026 Jason Lee，Apache License 2.0。
+  显示层的做法参考了它：引擎的挂载操作转成 JSON 节点树，由递归组件显示。
+
+- Native Shell（https://github.com/longbridge/nsh），Apache License 2.0。
+  `runtime/nsh/` 按它的 Web 后端实现同一套挂载操作和事件；
+  `test/apps/tasks/` 是它的 examples/tasks 的副本。
+  打包时，应用工程里会放入由使用者本机的 nsh 生成的引擎（wasm，只删减了导出表）和引导脚本；本仓库不包含它们。

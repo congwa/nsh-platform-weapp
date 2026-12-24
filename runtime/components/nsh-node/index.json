@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "nsh-node": "./index",
+    "nsh-native": "../nsh-native/index"
+  }
+}

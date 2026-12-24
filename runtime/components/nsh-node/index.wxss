@@ -1,0 +1,42 @@
+/* 位置和大小由引擎算好，这里只定下定位方式。 */
+.v, .a, .b, .f, .q, .r {
+  position: absolute;
+  box-sizing: border-box;
+}
+.a {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.b {
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.w {
+  position: relative;
+}
+/* 行由引擎断好，不再换行。 */
+.r {
+  white-space: pre;
+}
+.f {
+  min-height: 0;
+  padding: 0;
+}
+@keyframes nsh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes nsh-ping { 0% { transform: scale(1); opacity: 1; } 75%, 100% { transform: scale(2); opacity: 0; } }
+@keyframes nsh-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes nsh-bounce {
+  0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+  50% { transform: translateY(0); animation-timing-function: cubic-bezier(0,0,0.2,1); }
+}
+@keyframes nsh-appear { from { opacity: 0; } }
+@keyframes nsh-vanish { to { opacity: 0; } }
+@keyframes nsh-rise { from { transform: translateY(100%); } }
+@keyframes nsh-sink { to { transform: translateY(100%); } }
+@keyframes nsh-enter { from { transform: translateX(100%); } }
+@keyframes nsh-leave { to { transform: translateX(100%); } }

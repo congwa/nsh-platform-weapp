@@ -1,0 +1,7 @@
+{
+  "webView": true,
+  "package": "split",
+  "components": { "meter": "weapp/meter/index" },
+  "host": "weapp/host.js",
+  "app": { "window": { "backgroundTextStyle": "dark" } }
+}

@@ -1,0 +1,14 @@
+<view class="nsh-root" bindtouchmove="{{m?'onTouchMove':''}}">
+  <nsh-node wx:if="{{n}}" n="{{n}}" />
+  <nsh-node wx:for="{{o}}" wx:key="i" n="{{item}}" />
+  <view wx:if="{{dlg}}" class="nsh-mask {{dlg.dark ? 'nsh-dark' : ''}} {{dlg.sheet ? 'nsh-bottom' : ''}}" catchtap="onDialogMask" catchtouchmove="onKeep">
+    <view class="nsh-dialog" catchtap="onKeep">
+      <view wx:if="{{dlg.title}}" class="nsh-dialog-title">{{dlg.title}}</view>
+      <view wx:if="{{dlg.message}}" class="nsh-dialog-message">{{dlg.message}}</view>
+      <input wx:if="{{dlg.input !== null}}" class="nsh-dialog-input" value="{{dlg.input}}" placeholder="{{dlg.placeholder}}" focus="{{true}}" selection-start="{{dlg.selectAll ? 0 : -1}}" selection-end="{{dlg.selectAll ? dlg.input.length : -1}}" bindinput="onDialogText" />
+      <view wx:for="{{dlg.buttons}}" wx:key="i" class="nsh-dialog-button nsh-{{item.style}}" data-index="{{item.i}}" catchtap="onDialogButton">{{item.label}}</view>
+    </view>
+    <view wx:if="{{dlg.cancel}}" class="nsh-dialog nsh-dialog-button nsh-cancel" data-index="{{dlg.cancelIndex}}" catchtap="onDialogButton">{{dlg.cancel}}</view>
+  </view>
+  <scroll-view wx:if="{{err}}" class="nsh-error" scroll-y bindtap="onError"><text user-select>{{err}}</text></scroll-view>
+</view>

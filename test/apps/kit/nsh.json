@@ -1,0 +1,11 @@
+{
+  "name": "平台自测",
+  "id": "test.nsh.weapp.kit",
+  "capabilities": {
+    "network": { "hosts": ["*"] },
+    "clipboard": true,
+    "audio": true,
+    "openUrl": { "schemes": ["https", "tel", "foo"] },
+    "host": ["wx.*", "add", "fail", "nothing", "ping"]
+  }
+}
