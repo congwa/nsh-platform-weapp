@@ -1,6 +1,7 @@
 // 打包工具：命令行、配置、wasm 导出表、分包。
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -8,7 +9,10 @@ import { ignored, parse } from '../../src/cli.mjs'
 import { readApp } from '../../src/config.mjs'
 import { openCommand } from '../../src/devtools.mjs'
 import { PACK_LIMIT, commit, placePacks, readRecord } from '../../src/project.mjs'
+import { propertiesIn, runsOf } from '../../src/unicode.mjs'
 import { stripExports } from '../../src/wasm.mjs'
+
+const { regexp } = createRequire(import.meta.url)('../../runtime/nsh/realm/regexp.js')
 
 test('命令行', () => {
   const own = parse(['package', 'app', '--out=x', '--appid', 'wx1', '--offline'])
@@ -95,4 +99,24 @@ test('Windows 上打开开发者工具：带空格的路径加引号', () => {
   const [command, args, options] = openCommand('C:\\Program Files (x86)\\cli.bat', 'D:\\my app', 'win32')
   assert.deepEqual([command, args[2], options.shell], ['"C:\\Program Files (x86)\\cli.bat"', '"D:\\my app"', true])
   assert.deepEqual(openCommand('/a b/cli', '/c d', 'darwin').slice(0, 2), ['/a b/cli', ['open', '--project', '/c d']])
+})
+
+test('正则：不认识 `\\p{…}` 的引擎用码位表，结果相同', () => {
+  const names = propertiesIn('\\p{L} \\P{Nd} \\p{Script=Han} \\p{P} \\p{Nope}')
+  assert.deepEqual(names, ['L', 'Nd', 'P', 'Script=Han'])
+  class Old extends RegExp {
+    constructor(source, flags) {
+      if (/\\p\{/i.test(source)) throw new SyntaxError('Invalid property name')
+      super(source, flags)
+    }
+  }
+  const Made = regexp(names, runsOf(names), Old)
+  assert.equal(regexp(names, ''), RegExp)
+  for (const pattern of ['[\\p{L}_]', '\\P{Nd}', '[^\\P{L}a]', '[\\P{L}\\p{Nd}]', '\\p{Script=Han}', '\\\\p|\\p{P}']) {
+    const [mine, real] = [new Made(pattern, 'iu'), new RegExp(pattern, 'iu')]
+    for (let c = 0; c < 0x20000; c++) if (mine.test(String.fromCodePoint(c)) !== real.test(String.fromCodePoint(c))) assert.fail(`${pattern} U+${c.toString(16)}`)
+  }
+  // 有 `lastIndex` 的不共用；不带 `u` 的原样交给引擎。
+  assert.notEqual(new Made('\\p{L}', 'gu'), new Made('\\p{L}', 'gu'))
+  assert.deepEqual([Made(/a/g).flags, new Made(/a/g, 'i').flags, new Made('a|b').source], ['g', 'i', 'a|b'])
 })

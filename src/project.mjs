@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliCompress, constants } from 'node:zlib'
 import { bundleApp, bundleBootstrap, bundleHost } from './bundle.mjs'
+import { propertiesIn, regexpModule } from './unicode.mjs'
 import { buildSite } from './site.mjs'
 import { inspect, stripExports } from './wasm.mjs'
 import { nativeWxml, nodeWxml } from './wxml.mjs'
@@ -165,9 +166,12 @@ export async function writeProject(app, { out, appid, development = false, flags
       manifest.rust ? 'module.exports = null\n' : bundleApp(site.dir, manifest, { baseUrl: weapp.baseUrl, sourcemap: development }),
       weapp.host ? bundleHost(path.resolve(app.root, weapp.host)) : null,
     ])
-    add('nsh/bootstrap.js', bootstrap)
-    add('nsh/bundle.js', bundle)
-    if (host) add('nsh/host.js', host)
+    const properties = propertiesIn([bootstrap, bundle, host].join('\n'))
+    if (properties.length) add('nsh/regexp.js', regexpModule(properties))
+    const script = (name, code) => add(name, (properties.length && /\bRegExp\b/.test(code) ? `var RegExp = require('./regexp.js')\n` : '') + code)
+    script('nsh/bootstrap.js', bootstrap)
+    script('nsh/bundle.js', bundle)
+    if (host) script('nsh/host.js', host)
 
     // 素材 ------------------------------------------------------------------
     const assets = {}

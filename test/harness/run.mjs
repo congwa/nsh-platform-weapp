@@ -34,6 +34,9 @@ async function walk(dir, prefix = '') {
   return out
 }
 
+/** 像部分安卓微信那样，不认识正则里的 `\p{…}`。 */
+const OLD_REGEXP = 'RegExp.prototype.constructor = class extends RegExp { constructor(source, flags) { if (String(source).includes("\\\\p{") && /u/.test(flags)) throw new SyntaxError("Invalid property name"); super(source, flags) } };'
+
 let page = null
 const pageScript = () =>
   (page ||= esbuild.build({ entryPoints: [path.join(HERE, 'page.js')], bundle: true, write: false, format: 'iife', logLevel: 'error' }).then((r) => r.outputFiles[0].text))
@@ -51,12 +54,12 @@ async function htmlOf(project, options) {
 input,textarea{all:unset}
 html,body{margin:0;height:100%;overflow:hidden;font:16px -apple-system,"PingFang SC",sans-serif}
 .harness-page{position:fixed;inset:0;display:block;background:${options.dark ? '#111' : '#fff'}}
-view,scroll-view,image,video{display:block}</style><body><script>window.HARNESS={files:${safe(JSON.stringify(files))},templates:(${safe(group.getTmplGenObjectGroups())}),options:${safe(JSON.stringify(options))}}</script><script>${safe(await pageScript())}</script>`
+view,scroll-view,image,video{display:block}</style><body><script>${options.oldRegExp ? OLD_REGEXP : ''}window.HARNESS={files:${safe(JSON.stringify(files))},templates:(${safe(group.getTmplGenObjectGroups())}),options:${safe(JSON.stringify(options))}}</script><script>${safe(await pageScript())}</script>`
 }
 
 /**
  * @param app 应用目录
- * @param options `{ width, height, dark, language, storage, query, project, dir }`
+ * @param options `{ width, height, dark, language, storage, query, project, oldRegExp }`
  */
 export async function open(app, options = {}) {
   const work = await mkdtemp(path.join(os.tmpdir(), 'nsh-weapp-test-'))

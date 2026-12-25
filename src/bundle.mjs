@@ -16,8 +16,13 @@ export const REALM_NAMES = [
   'document', 'navigator', 'location', 'localStorage', 'window', 'self', 'process', 'Buffer', 'globalThis',
 ]
 
-/** 逻辑层能运行的语法：async 函数保留（引擎靠它识别异步 computed）。 */
-const TARGET = { target: 'es2018', supported: { bigint: true } }
+/**
+ * 逻辑层能运行的语法：async 函数保留（引擎靠它识别异步 computed）。
+ * 引擎不认识的正则写成字面量，整个文件都解析不了，改成运行时再构造：
+ * iOS 16.4 以前没有后行断言；部分安卓没有 `\p{…}`（见 `unicode.mjs`），它只出现在带 `u`、`v` 的正则里
+ * （esbuild 自己的 `regexp-unicode-property-escapes` 漏掉方括号里的）。
+ */
+const TARGET = { target: 'es2018', supported: { bigint: true, 'regexp-lookbehind-assertions': false, 'regexp-sticky-and-unicode-flags': false, 'regexp-set-notation': false } }
 
 const wrap = (args, code, result) =>
   `// 由 nsh-platform-weapp 生成\nmodule.exports = function (${args}) {\nvar module = { exports: {} }, exports = module.exports;\nvar { ${REALM_NAMES.join(', ')} } = realm;\n${code}\nreturn ${result};\n};\n`
