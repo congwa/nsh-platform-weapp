@@ -8,7 +8,7 @@ function regexp(names, runs, Native = /(?:)/.constructor) {
   try {
     for (const name of names) new Native(`\\p{${name}}`, 'u')
     return Native
-  } catch {
+  } catch (_) {
     // 往下用码位表。
   }
   const bodies = new Map()
@@ -54,7 +54,7 @@ function regexp(names, runs, Native = /(?:)/.constructor) {
   }
   const create = (args, target) => {
     const [pattern, given] = args
-    const flags = String(given ?? (pattern instanceof Native ? pattern.flags : ''))
+    const flags = String(given !== undefined ? given : pattern instanceof Native ? pattern.flags : '')
     const source = pattern instanceof Native ? pattern.source : String(pattern)
     return pattern !== undefined && /[uv]/.test(flags) && /\\[pP]\{/.test(source) ? build(source, flags) : Reflect.construct(Native, args, target)
   }
