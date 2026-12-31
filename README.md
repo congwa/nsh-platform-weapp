@@ -6,13 +6,11 @@
 
 ## 使用
 
-需要 Node 22 以上、nsh 0.11.0（0.11.1 和 0.12.0 还不能用，见[版本](#版本)），基础库 2.21.1 以上，以及[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
+需要 Node 22 以上、nsh 0.12.0（其他版本见[版本](#版本)），基础库 2.21.1 以上，以及[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
 
 ```sh
-curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.11.0 sh   # 不指定版本时装的是最新版
-
-git clone --branch v0.11.0 https://github.com/congwa/nsh-platform-weapp.git
-cd nsh-platform-weapp && npm install && npm link   # 把 nsh-platform-weapp 放进 PATH
+curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.12.0 sh   # 不指定版本时装的是最新版
+npm i -g nsh-platform-weapp@0.12
 
 cd my-app
 nsh package --target weapp --out dist   # 生成小程序工程，用微信开发者工具打开 dist
@@ -29,9 +27,10 @@ nsh test --target weapp                 # 用 nsh 的无界面引擎运行应用
 
 | 本项目 | 能用的官方版本 |
 | --- | --- |
-| 0.11.0 | nsh 0.11.0（[`02c8f4f`](https://github.com/longbridge/nsh/tree/v0.11.0)） |
+| 0.12.0 | nsh 0.12.0（[`7b4d3a7`](https://github.com/longbridge/nsh/tree/v0.12.0)） |
+| 0.11.0、0.11.1 | nsh 0.11.0（[`02c8f4f`](https://github.com/longbridge/nsh/tree/v0.11.0)） |
 
-nsh 0.11.1 和 0.12.0 能打包，但应用启动时报错，界面出不来。
+官方桥接和引擎之间的约定会随版本变化。打包时会检查 nsh 的版本：比 0.12.0 旧的报错，更新的（包括 0.12.1 这样的补丁版本）给出警告。本项目的 0.11.1 对应 nsh 0.11.0，不是 nsh 0.11.1；用 nsh 0.11.1 的请升级到 0.12.0。
 
 ## 配置
 
@@ -127,13 +126,13 @@ const Meter = nativeComponent<{ value: number }, { change: { value: number } }>(
 
 ## 包体积
 
-nsh 0.11.0，brotli 压缩后（微信限制单个包 2 MB、总计 30 MB）：
+nsh 0.12.0，brotli 压缩后（微信限制单个包 2 MB、总计 30 MB）：
 
 | 应用 | 引擎 | 主包 |
 | --- | --- | --- |
-| [`test/apps/tasks`](test/apps/tasks)（官方例子） | 1.12 MB | 1.49 MB |
-| [`test/apps/kit`](test/apps/kit)（引擎强制进分包） | 1.23 MB | 0.37 MB |
-| 官方 gallery（几乎用到全部组件） | 3.42 MB | 超过限制，不能上传 |
+| [`test/apps/tasks`](test/apps/tasks)（官方例子） | 1.19 MB | 1.57 MB |
+| [`test/apps/kit`](test/apps/kit)（引擎强制进分包） | 1.30 MB | 0.39 MB |
+| 官方 gallery（几乎用到全部组件） | 3.55 MB | 超过限制，不能上传 |
 
 引擎超过 2 MB 时 `package` 报错。体积随用到的组件增长，富文本编辑器、代码高亮和终端占得最多。
 
@@ -145,6 +144,8 @@ nsh 0.11.0，brotli 压缩后（微信限制单个包 2 MB、总计 30 MB）：
 | 数学公式排版 | 在单独的 side module 里，要导出 Global |
 | 写在界面里的 `WebView` | `<web-view>` 只能铺满页面，显示为空白 |
 | 系统通知、角标、图片写入剪贴板、屏幕取色 | 微信没有接口 |
+| 从右到左的语言里，横向 `List` 从右边开始 | 没有实现，总是从左边开始 |
+| 安装、卸载扩展（`nsh/extensions`） | 小程序不能加载外来的代码；随应用打包的扩展能用 |
 | `Scroll` 的捏合缩放 | 小程序的 `scroll-view` 不支持 |
 
 用到时开发者工具的控制台给出一次警告。
@@ -158,7 +159,7 @@ npm run test:app    # 打包 test/apps，在无界面的 Chrome 里操作（需�
 
 `test:app` 用微信开源的组件框架 [glass-easel](https://github.com/wechat-miniprogram/glass-easel) 运行生成的工程，`wx` 是假的。
 
-已在这个环境里核对：官方 gallery 的 76 个页面和 48 组交互，同官方网页版逐张比较截图。除不支持的 `WebView`、随机数据的 `Stocks` 和拍在动画中途的画面外，不同的像素在 1.1% 以内。
+已在这个环境里核对：官方 0.12.0 gallery 的 75 个页面，打开后的画面同官方网页版逐张比较。除不支持的 `WebView`、少一个屏幕取色按钮的 `ColorPicker`（1.2%），以及画面一直在变的 `Plot` 和 `Animations`（1.5% 以内）外，不同的像素都在 0.8% 以内。
 
 **没有在微信开发者工具和真机上运行过。** 下面几项只能在那里确认：
 
