@@ -6,10 +6,12 @@
 
 ## 使用
 
-需要 Node 22 以上、nsh 0.11.0 以上，基础库 2.21.1 以上，以及[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
+需要 Node 22 以上、nsh 0.11.0（0.11.1 和 0.12.0 还不能用，见[版本](#版本)），基础库 2.21.1 以上，以及[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
 
 ```sh
-git clone https://github.com/congwa/nsh-platform-weapp.git
+curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.11.0 sh   # 不指定版本时装的是最新版
+
+git clone --branch v0.11.0 https://github.com/congwa/nsh-platform-weapp.git
 cd nsh-platform-weapp && npm install && npm link   # 把 nsh-platform-weapp 放进 PATH
 
 cd my-app
@@ -20,6 +22,16 @@ nsh test --target weapp                 # 用 nsh 的无界面引擎运行应用
 ```
 
 开发者工具要在“设置 → 安全”里打开服务端口。命令行工具不在默认位置时，用 `WECHAT_DEVTOOLS_CLI` 指定。
+
+## 版本
+
+版本号的前两位和对应的官方 nsh 相同，第三位由本项目自己递增，不一定等于官方的第三位。每个版本对照的官方提交写在 [Release](https://github.com/congwa/nsh-platform-weapp/releases) 里。
+
+| 本项目 | 能用的官方版本 |
+| --- | --- |
+| 0.11.0 | nsh 0.11.0（[`02c8f4f`](https://github.com/longbridge/nsh/tree/v0.11.0)） |
+
+nsh 0.11.1 和 0.12.0 能打包，但应用启动时报错，界面出不来。
 
 ## 配置
 
