@@ -7,7 +7,7 @@ import { openProject } from './devtools.mjs'
 import { writeProject } from './project.mjs'
 import { runNsh } from './site.mjs'
 
-export const VERSION = '0.11.0'
+export const VERSION = '0.11.1'
 
 const USAGE = `nsh-platform-weapp：把 Native Shell 应用打成微信小程序
 

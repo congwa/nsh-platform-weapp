@@ -1,6 +1,6 @@
 {
   "name": "nsh-platform-weapp",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Native Shell (NSH) 的微信小程序平台",
   "type": "module",
   "bin": {
