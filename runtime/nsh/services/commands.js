@@ -17,7 +17,7 @@ const promisify = (wx, name, options = {}) =>
 
 const RENDER = { FAILED: 0, OK: 1, TOO_LARGE: 2 }
 
-function createCommands({ wx, config, engine, port, images, host, scrolls, audio, makeCanvas, log }) {
+function createCommands({ wx, config, engine, port, images, host, scrolls, audio, makeCanvas, blockPans, log }) {
   const root = (name, payload) => engine.event(ROOT_ID, name, payload)
   const view = (id) => port.view(id)
   const fs = () => wx.getFileSystemManager()
@@ -236,6 +236,8 @@ function createCommands({ wx, config, engine, port, images, host, scrolls, audio
     },
     clearSelection: (id) => field(id, (f) => (f.selection = null)),
     selectAll: (id) => field(id, (f) => Object.assign(f, { selection: [0, f.typed.length], focus: true })),
+    /** 按坐标放光标：微信不给出字的位置，只聚焦，光标由系统放。 */
+    setSelectionAt() {},
     setSelection: (id, start, end) => field(id, (f) => (f.selection = [start, end])),
     insertText: (id, text) => {
       const target = view(id)
@@ -258,7 +260,10 @@ function createCommands({ wx, config, engine, port, images, host, scrolls, audio
       if (!target || !target.content) return
       scrolls.to(target, target.horizontal ? target.content[0] : 0, target.horizontal ? 0 : target.content[1], animated)
     },
-    setResponder: (id, blocks) => port.responder(view(id), !!blocks),
+    setResponder: (id, blocks) => {
+      port.responder(view(id), !!blocks)
+      if (blocks) blockPans(view(id))
+    },
     clearResponder: () => port.responder(null, false),
     dialog: (id, ...args) => showDialog(args),
     closeDialog: (id, dialogId) => {

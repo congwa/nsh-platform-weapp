@@ -54,9 +54,9 @@ function hostFunctions(engine) {
       }
       new Float32Array(buffer(), outPtr >>> 0, itemCount).set(widths)
     },
-    text_cluster_boxes(fp, fl, np, nl, ep, el, spacing, tp, tl, rangePtr, outPtr, count, rtl) {
+    text_cluster_boxes(fp, fl, np, nl, ep, el, spacing, wordSpacing, tp, tl, rangePtr, outPtr, count, rtl) {
       const ranges = Array.from(new Uint32Array(buffer(), rangePtr >>> 0, count * 2))
-      const out = ports.text.clusters(text(fp, fl), text(np, nl), spacing, text(tp, tl), ranges, !!rtl)
+      const out = ports.text.clusters(text(fp, fl), text(np, nl), spacing, wordSpacing, text(tp, tl), ranges, !!rtl)
       new Float32Array(buffer(), outPtr >>> 0, count * 2).set(out)
     },
     font_ascent: (p, l) => ports.text.metrics(text(p, l))[0],
@@ -133,7 +133,17 @@ function hostFunctions(engine) {
   }
   return {
     nsh,
-    env: {},
+    env: {
+      /** Rust 的随机数（getrandom）：成功 0，失败 -1。 */
+      __nsh_random_fill(p, l) {
+        try {
+          ports.random(bytes(p, l))
+          return 0
+        } catch (error) {
+          return -1
+        }
+      },
+    },
     nsh_browser: {
       value: (...args) => {
         if (!engine.browserValue) throw new Error('nsh: 应用还没有启动')

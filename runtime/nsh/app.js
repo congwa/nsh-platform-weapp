@@ -42,9 +42,8 @@ class Application {
       return wx.createOffscreenCanvas({ type: '2d', width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) })
     }
     const assets = createAssets(wx, config, parts.loadData)
-    const { realm, ready } = createRealm({ wx, readAsset: assets.read, forcePolyfills: parts.forcePolyfills })
+    const { realm, ready, random } = createRealm({ wx, readAsset: assets.read, forcePolyfills: parts.forcePolyfills })
     this.realm = realm
-    this.random = ready
     const probe = makeCanvas(1, 1)
     const text = createText(probe && probe.getContext('2d'))
     const temp = createTemp(wx)
@@ -79,6 +78,8 @@ class Application {
       network: this.services.network,
       sockets: this.services.sockets,
       files: this.services.files,
+      random,
+      randomReady: ready,
       now: realm.performance.now,
       timeZone: () => this.environment.timeZone(),
       report: (error, fatal) => this.report(error, fatal),
@@ -90,7 +91,7 @@ class Application {
       setTitle: (title) => this.view.setTitle(title),
     })
     this.scrolls = new Scrolls({ engine: this.engine, view: this.view })
-    this.commands = createCommands({ wx, config, engine: this.engine, port: this.view, images, host: this.host, scrolls: this.scrolls, audio: this.services.audio, makeCanvas, log })
+    this.commands = createCommands({ wx, config, engine: this.engine, port: this.view, images, host: this.host, scrolls: this.scrolls, audio: this.services.audio, makeCanvas, blockPans: (view) => this.touches.blockPans(view), log })
     this.touches = new Touches({ engine: this.engine, view: this.view, window: this.environment.window, now: realm.performance.now })
     this.controls = new Controls({ engine: this.engine, view: this.view, touches: this.touches })
   }
@@ -99,7 +100,7 @@ class Application {
     const { environment, engine, config, wx } = this
     this.view.surfaces.attach(page, ROOT_ID)
     try {
-      await Promise.all([engine.load(), this.random()])
+      await engine.load()
       if (engine.stopped) return
       environment.read()
       const { width, height, dark, pixelRatio } = environment.window

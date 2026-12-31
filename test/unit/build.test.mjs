@@ -9,6 +9,7 @@ import { ignored, parse } from '../../src/cli.mjs'
 import { readApp } from '../../src/config.mjs'
 import { openCommand } from '../../src/devtools.mjs'
 import { PACK_LIMIT, commit, placePacks, readRecord } from '../../src/project.mjs'
+import { checkVersion } from '../../src/site.mjs'
 import { propertiesIn, runsOf } from '../../src/unicode.mjs'
 import { stripExports } from '../../src/wasm.mjs'
 
@@ -119,4 +120,13 @@ test('正则：不认识 `\\p{…}` 的引擎用码位表，结果相同', () =>
   // 有 `lastIndex` 的不共用；不带 `u` 的原样交给引擎。
   assert.notEqual(new Made('\\p{L}', 'gu'), new Made('\\p{L}', 'gu'))
   assert.deepEqual([Made(/a/g).flags, new Made(/a/g, 'i').flags, new Made('a|b').source], ['g', 'i', 'a|b'])
+})
+
+test('nsh 的版本：太旧时报错，没有验证过的新版本提醒', () => {
+  assert.throws(() => checkVersion('nsh 0.11.1 (9b9260c)\n'), /需要 nsh 0\.12\.0，现在是 0\.11\.1/)
+  assert.equal(checkVersion('nsh 0.12.0 (7b4d3a7)\n'), null)
+  assert.match(checkVersion('nsh 0.12.1 (abc)'), /没有在 nsh 0\.12\.1 上验证过，这个版本对应 nsh 0\.12\.0/)
+  assert.match(checkVersion('nsh 0.13.0 (abc)'), /没有在 nsh 0\.13\.0 上验证过/)
+  assert.match(checkVersion('nsh 1.0.0'), /没有在 nsh 1\.0\.0/)
+  assert.equal(checkVersion('自己编译的'), null)
 })

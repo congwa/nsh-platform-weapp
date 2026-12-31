@@ -1,7 +1,8 @@
 // 平台能力：存储、剪贴板、链接、宿主、网络、对话框、声音、原生组件。
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { act, openKit, result, skip } from './kit.mjs'
+import { sleep } from '../harness/run.mjs'
+import { act, center, openKit, result, skip } from './kit.mjs'
 
 let p
 const api = (req, res, url) => {
@@ -85,6 +86,42 @@ test('滑块拖动', skip, async () => {
   const value = Number(await p.evaluate(`pages.at(-1).element.innerText.match(/滑块 (\\d+)/)[1]`))
   assert.ok(value > 50 && value < 75, `滑块 ${value}`)
 })
+
+test('横着拖的一行：竖着划时外面照常滚动，横着拖时外面不动', skip, async () => {
+  const row = `[...pages.at(-1).element.querySelectorAll('text')].find((e) => e.textContent === '横着拖')`
+  const scroller = `(() => { let e = ${row}; while (e && e.scrollHeight <= e.clientHeight + 1 || getComputedStyle(e).overflowY === 'hidden') e = e.parentElement; return e })()`
+  await p.evaluate(`${row}.scrollIntoView({ block: 'center' })`)
+  await sleep(300)
+  const top = () => p.evaluate(`${scroller}.scrollTop`)
+  const y = () => p.evaluate(`(() => { const b = ${row}.getBoundingClientRect(); return b.y + b.height / 2 })()`)
+  const before = await top()
+  await p.drag([60, await y()], [180, (await y()) + 6])
+  await p.waitText('拖了 120')
+  assert.equal(await top(), before)
+  await p.drag([60, await y()], [62, (await y()) - 80])
+  await p.until(`${scroller}.scrollTop > ${before + 40}`)
+  assert.match(await p.text(), /拖了 120/)
+  await p.evaluate(`${scroller}.scrollTo(0, 0)`)
+  await sleep(300)
+})
+
+test('竖着拖的手柄放在竖向滚动区里：只动手柄，外面不跟着滚', skip, async () => {
+  const handle = `[...pages.at(-1).element.querySelectorAll('text')].find((e) => e.textContent === '竖着拖')`
+  const tops = () => p.evaluate(`(() => { const out = []; for (let e = ${handle}; e && e.nodeType === 1; e = e.parentElement) out.push(e.scrollTop); return out.join() })()`)
+  await p.evaluate(`${handle}.scrollIntoView({ block: 'center' })`)
+  await sleep(300)
+  const before = await tops()
+  assert.match(before, /[1-9]/)
+  const [x, y] = await p.evaluate(center(handle))
+  // 一步就走出很远：不拦的话，锁住滚动区之前它已经滚了。
+  await p.drag([x, y], [x + 4, y - 90], { steps: 2 })
+  await p.waitText('拉了 -90')
+  assert.equal(await tops(), before)
+  await p.evaluate(`{ for (let e = ${handle}; e && e.nodeType === 1; e = e.parentElement) e.scrollTop = 0 }`)
+  await sleep(300)
+})
+
+test('扩展：能导入，安装时报平台不支持', skip, () => act(p, '扩展', '0 个，ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'))
 
 test('开发版的错误提示能点掉；引擎停了的留着', skip, async () => {
   const shown = () => p.evaluate('pages.at(-1).page.data.err')

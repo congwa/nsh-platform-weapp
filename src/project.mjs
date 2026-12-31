@@ -130,7 +130,7 @@ export async function writeProject(app, { out, appid, development = false, flags
   const previous = await readRecord(out)
   const work = await mkdtemp(path.join(os.tmpdir(), 'nsh-weapp-build-'))
   try {
-    const site = await buildSite(app, flags, work, path.resolve(out))
+    const site = await buildSite(app, flags, work, path.resolve(out), log)
     const { manifest } = site
     const { weapp } = app
     const files = new Map()

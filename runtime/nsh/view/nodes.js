@@ -119,19 +119,27 @@ function runsOf(view, tree) {
     out.push({ s: `${frameCss(x + bx, y + by, w, h)}border-radius:${px(radius)};background:${color};`, x: '' })
   }
   const tint = view.animated.color ? `color:${view.animated.color};` : ''
-  for (const [rx, ry, text, style, , parts, , height, rtl] of runs) {
+  for (const [rx, ry, text, style, , parts, , height, rtl, spread, join] of runs) {
     const css = tree.classes.get(styles[style])
     // 给的是字形的顶端；行高和字体自己的高度不同时，行框要往上（下）让出一半的差。
     const lead = height ? tree.lead(property(css, 'font'), height) : 0
     let s = `left:${px(x + rx)};top:${px(y + ry - lead)};${css}`
     if (height) s += `line-height:${px(height)};`
     if (rtl) s += 'direction:rtl;unicode-bidi:bidi-override;'
-    const run = { s: s + tint, x: text }
-    if (parts && parts.length && links) run.g = linkParts(text, parts, links)
+    if (spread) s += `word-spacing:${px(spread)};`
+    const run = { s: s + tint, x: joined(text, join) }
+    if (parts && parts.length && links) {
+      run.g = linkParts(text, parts, links)
+      run.g[0].x = joined(run.g[0].x, join & 1)
+      run.g[run.g.length - 1].x = joined(run.g[run.g.length - 1].x, join & 2)
+    }
     out.push(run)
   }
   return out
 }
+
+/** 阿拉伯文等在样式交界处仍要连写：1 前面、2 后面补一个零宽连接符。 */
+const joined = (text, join) => (join & 1 ? '\u200d' : '') + text + (join & 2 ? '\u200d' : '')
 
 function linkParts(text, parts, links) {
   const out = []
@@ -228,12 +236,32 @@ function videoOf(view, tree) {
   }
 }
 
+/** 视图拖动哪些方向：引擎给的 `pan` 是位标志（1 横，2 竖）；不拖动时返回 null。 */
+function panAxes(view) {
+  const bound = view.gestures && view.gestures.pan
+  if (bound) return { x: !!(bound & 1), y: !!(bound & 2) }
+  return view.listens('onPanStart', 'onPanEnd') ? { x: true, y: true } : null
+}
+
+/**
+ * 只拖一个方向的视图，能不能把另一个方向让给外面的滚动区（拖动开始后再由 `Touches.lock` 锁住）。
+ * 外面有同方向的滚动区时不能让：等到锁住，它已经跟着滚了。
+ * 竖着拖的，外面没有横向滚动区时也不让，免得 iOS 带出整页回弹。
+ */
+function yields(view, axes) {
+  if (axes.x && axes.y) return false
+  const around = []
+  for (let v = view.parent; v; v = v.parent) if (v.kind === 'scroll') around.push(!!v.horizontal)
+  return axes.x ? !around.includes(true) : around.includes(true) && !around.includes(false)
+}
+
 /** 触摸移动要不要送到逻辑层：0 不要，1 要，2 要并拦下滚动。 */
 function gestureOf(view) {
   const g = view.gestures
-  const pans = (g && g.pan) || view.listens('onPanStart', 'onPanEnd')
+  const axes = panAxes(view)
   if (view.props.panActivation) return 1
-  if (pans || (g && (g.pinch || g.rotation))) return 2
+  if (g && (g.pinch || g.rotation)) return 2
+  if (axes) return yields(view, axes) ? 1 : 2
   return view.listens('onTouch') ? 1 : 0
 }
 
@@ -258,6 +286,8 @@ function describe(view, tree) {
   if (g === 1) tree.movers.add(view)
   else tree.movers.delete(view)
   if (g === 2 || view.data.g) out.g = g === 2
+  if (panAxes(view)) tree.draggers.add(view)
+  else tree.draggers.delete(view)
   if (view.text) {
     out.r = runsOf(view, tree)
     out.u = !!view.text.selectable
@@ -271,4 +301,4 @@ function describe(view, tree) {
   return out
 }
 
-module.exports = { View, Track, describe, clips, moveCss, ROOT_ID, PRESSED, FOCUSED }
+module.exports = { View, Track, describe, clips, moveCss, panAxes, ROOT_ID, PRESSED, FOCUSED }

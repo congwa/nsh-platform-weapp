@@ -98,7 +98,7 @@ function createRealm({ wx, readAsset, forcePolyfills = false }) {
     __nsh_import: undefined,
   }
   realm.globalThis = realm.window = realm.self = realm
-  return { realm, ready: () => random.ready(), weak: realm.WeakRef !== StrongRef }
+  return { realm, ready: () => random.ready(), random: random.fill, weak: realm.WeakRef !== StrongRef }
 }
 
 module.exports = { createRealm }

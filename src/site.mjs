@@ -17,6 +17,20 @@ export function runNsh(args, options = {}) {
   })
 }
 
+/** 桥接和引擎的约定连补丁版本都可能变（0.11.1 就是），对不上时应用要到运行才报错，所以打包前先看版本。 */
+const SUPPORTED = [0, 12, 0]
+
+/** @param output `nsh --version` 的输出。太旧时报错；比验证过的新时返回提醒。 */
+export function checkVersion(output) {
+  const m = /\bnsh ((\d+)\.(\d+)\.(\d+)\S*)/.exec(output)
+  if (!m) return null
+  const version = m[1]
+  const [major, minor, patch] = m.slice(2).map(Number)
+  const newer = major - SUPPORTED[0] || minor - SUPPORTED[1] || patch - SUPPORTED[2]
+  if (newer < 0) throw new Error(`需要 nsh ${SUPPORTED.join('.')}，现在是 ${version}：升级 nsh，或改用对应的 nsh-platform-weapp ${major}.${minor}`)
+  return newer > 0 ? `没有在 nsh ${version} 上验证过，这个版本对应 nsh ${SUPPORTED.join('.')}：应用可能打不开` : null
+}
+
 async function build(entry, out, flags) {
   await runNsh(['package', entry, '--target', 'web', '--out', out, ...flags], { quiet: true })
   for (const name of await readdir(out)) {
@@ -73,7 +87,9 @@ async function mirror(root, base, out) {
  * @param out 工程输出到哪里
  * @returns `{ dir, manifest, dropped }`；`dropped` 是没有放进来的可选功能
  */
-export async function buildSite(app, flags, work, out) {
+export async function buildSite(app, flags, work, out, log = () => {}) {
+  const warning = checkVersion(await runNsh(['--version'], { quiet: true }))
+  if (warning) log(`警告：${warning}`)
   let site = await build(app.entry, path.join(work, 'site'), flags)
   if (site.manifest.rust && site.manifest.glue) throw new Error('这个 Rust 应用依赖 wasm-bindgen 的浏览器接口，小程序里没有')
   if (Object.keys(site.manifest.sides || {}).length) {

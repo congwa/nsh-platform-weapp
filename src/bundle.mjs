@@ -40,6 +40,8 @@ const facades = {
     build.onLoad({ filter: /[\\/]facades[\\/][^\\/]+\.js$/ }, async ({ path: file }) => {
       const source = await readFile(file, 'utf8')
       const names = [...source.matchAll(/host\.get\(("(?:[^"\\]|\\.)*")\)\[("(?:[^"\\]|\\.)*")\]/g)]
+      // `nsh/extensions` 不从宿主取，是普通的模块。
+      if (!names.length && /^\s*import\b/.test(source)) return { contents: source, loader: 'js' }
       if (!names.length) throw new Error(`不认识的模块门面：${file}`)
       const lines = new Map(names.map(([, specifier, name]) => [name, `Object.defineProperty(exports, ${name}, { enumerable: true, get: function () { return __nsh_module(${specifier})[${name}]; } });`]))
       return { contents: `Object.defineProperty(exports, "__esModule", { value: true });\n${[...lines.values()].join('\n')}`, loader: 'js' }

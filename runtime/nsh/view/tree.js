@@ -36,6 +36,9 @@ class Tree {
     this.drawings = new Set()
     /** 要收到移动、又不拦住滚动的视图。 */
     this.movers = new Set()
+    /** 能拖动的视图：拦不拦移动要看外面有哪些滚动区，那些变了就重算。 */
+    this.draggers = new Set()
+    this.regrouped = false
     this.warned = new Set()
   }
 
@@ -93,6 +96,7 @@ class Tree {
     if (at < 0) parent.children.push(child)
     else parent.children.splice(at, 0, child)
     child.parent = parent
+    this.regrouped = true
     this.kids.add(parent)
     this.touch(child)
     if (parent.kind === 'stack') this.changedStacks.add(parent)
@@ -152,6 +156,7 @@ class Tree {
     this.dirty.delete(view)
     this.drawings.delete(view)
     this.movers.delete(view)
+    this.draggers.delete(view)
   }
 
   /** 视图是否挂在根或弹层下面。 */
@@ -241,6 +246,8 @@ class Tree {
       updates.get(at.target)[at.path + key] = value
     }
     const changes = []
+    if (this.regrouped) for (const view of this.draggers) this.dirty.add(view)
+    this.regrouped = false
     for (const view of this.dirty) {
       if (view instanceof Track) {
         if (view.next !== view.data.z) {
@@ -384,6 +391,10 @@ const OPS = {
   al() {},
   tord() {},
   fc() {},
+  /** 布局动画被打断时，新动画从旧动画此刻的位置接着走：这里用的 CSS 过渡本来就这样。 */
+  ff() {},
+  /** 有没有东西等着 Esc 关闭，官方用来告诉内嵌网页。 */
+  oe() {},
   /** 引擎逐帧写 `a`，合成器动画不需要。 */
   w() {},
   a(tree, [, id, prop, value]) {
@@ -427,7 +438,9 @@ const OPS = {
     } else if (next.uri && view.listens('onLoadStart')) tree.effects.push(['event', view.id, 'onLoadStart', null])
     view.image = next
   }),
-  sc: withView((tree, view, [, , horizontal, indicator]) => {
+  sc: withView((tree, view, [, , horizontal, indicator, mirrored]) => {
+    if (mirrored) tree.warnOnce('mirrored', '小程序平台的横向 List 总是从左边开始：从右到左的语言里顺序是反的')
+    if (view.horizontal !== horizontal) tree.regrouped = true
     view.horizontal = horizontal
     view.indicator = indicator
   }),

@@ -9,6 +9,8 @@ const { snapTarget } = require('../../runtime/nsh/input/scroll.js')
 const { Engine } = require('../../runtime/nsh/engine/index.js')
 const { ViewPort } = require('../../runtime/nsh/view/index.js')
 const { Tree } = require('../../runtime/nsh/view/tree.js')
+const { View, describe } = require('../../runtime/nsh/view/nodes.js')
+const { createText } = require('../../runtime/nsh/services/text.js')
 const { createImages } = require('../../runtime/nsh/services/assets.js')
 const { createAudio } = require('../../runtime/nsh/services/audio.js')
 const { createTemp } = require('../../runtime/nsh/services/temp.js')
@@ -90,7 +92,7 @@ test('手指下的视图被回收、收不到 touchend：下次按下时当作�
 
 test('还在装载时停下：不再启动', async () => {
   let ready
-  const engine = new Engine({ stubs: [], gates: [], baseUrl: '' }, { instantiate: () => new Promise((done) => (ready = done)) })
+  const engine = new Engine({ stubs: [], gates: [], baseUrl: '' }, { instantiate: () => new Promise((done) => (ready = done)), randomReady: async () => {} })
   const loading = engine.load()
   engine.stop()
   assert.equal(engine.stopped, true)
@@ -202,4 +204,153 @@ test('声音的临时文件：卸载和装不上时删掉', () => {
   contexts[1].fail({ errMsg: '坏的' })
   assert.equal(files.size, 0)
   assert.deepEqual(events, ['failed'])
+})
+
+/** 触摸测试用的视图链（从里到外）和引擎。 */
+function gestureKit(chain) {
+  chain.forEach((v, i) => (v.parent = chain[i + 1] || null))
+  const calls = []
+  const wasm = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) })
+  const engine = { call: (f) => void f(wasm), send() {}, event: (id, name) => calls.push([name, id]) }
+  const tree = new Tree({ window: { width: 375, height: 667 }, warn() {} })
+  for (const v of chain) tree.views.set(v.id, v)
+  const touches = new Touches({ engine, view: { touch() {}, view: (id) => tree.view(id), tree }, window: { width: 375, height: 667 }, now: () => 0 })
+  let stamp = 0
+  const event = (x, y) => ({ timeStamp: ++stamp, changedTouches: [{ identifier: 0, clientX: x, clientY: y }], touches: [{ identifier: 0, clientX: x, clientY: y }] })
+  const pans = () => calls.filter(([name]) => name === 'nsh_pan').map(([, id, phase]) => [id, phase])
+  return { touches, calls, pans, start: (x, y) => touches.start(chain[0].id, event(x, y)), move: (x, y) => touches.move(chain[0].id, event(x, y)), end: (x, y) => touches.end(chain[0].id, event(x, y)), tap: (x, y) => touches.tap(chain[0].id, { ...event(x, y), detail: { x, y } }) }
+}
+const panning = (id, pan, props = {}) => Object.assign(new View(id, 'view'), { gestures: { pan, pinch: false, rotation: false }, props })
+
+test('只拖一个方向的视图：另一个方向归外面，外面的滚动不拦', () => {
+  const [row, page] = [panning(2, 1), panning(3, 2)]
+  const across = gestureKit([row, page])
+  across.start(100, 100)
+  across.move(120, 102)
+  assert.deepEqual(across.pans(), [[2, 0], [2, 1]])
+  const down = gestureKit([panning(2, 1), panning(3, 2)])
+  down.start(100, 100)
+  down.move(102, 120)
+  assert.deepEqual(down.pans(), [[3, 0], [3, 1]])
+  // 方向不合时可以拐过来；走远了就不再接。
+  const turn = gestureKit([panning(2, 1)])
+  turn.start(100, 100)
+  turn.move(100, 110)
+  turn.move(115, 110)
+  assert.deepEqual(turn.pans(), [[2, 0], [2, 1]])
+  const far = gestureKit([panning(2, 1)])
+  far.start(100, 100)
+  far.move(100, 130)
+  far.move(180, 130)
+  assert.deepEqual(far.pans(), [])
+
+  const tree = new Tree({ window: { width: 375, height: 667 }, warn() {} })
+  const caught = (pan, ...around) => {
+    const v = panning(9, pan)
+    around.reduce((inner, horizontal, i) => (inner.parent = Object.assign(new View(20 + i, 'scroll'), { horizontal })), v)
+    return !!describe(v, tree).g
+  }
+  // 横拖：外面没有滚动区、在竖向的里面都让；在横向的里面不让。
+  assert.deepEqual([caught(1), caught(1, false), caught(1, true), caught(1, false, true)], [false, false, true, true])
+  // 竖拖：只在横向滚动区里才让。
+  assert.deepEqual([caught(2), caught(2, true), caught(2, false), caught(2, true, false)], [true, false, true, true])
+  assert.equal(caught(3, false), true)
+})
+
+test('拖动的视图后来才放进滚动区、滚动区换了方向：重新算拦不拦', () => {
+  const tree = new Tree({ window: { width: 375, height: 667 }, warn() {} })
+  const run = (...ops) => (tree.apply(ops), tree.take(() => null), !!tree.view(12).data.g)
+  assert.equal(run(['c', 12, 'view'], ['c', 11, 'view'], ['g', 12, 1, false, false], ['i', 11, 12, null], ['i', 1, 11, null]), false)
+  assert.equal(run(['c', 10, 'scroll'], ['sc', 10, true, true, false, false], ['i', 1, 10, null], ['i', 10, 11, null]), true)
+  assert.equal(run(['sc', 10, false, true, false, false]), false)
+  tree.apply([['d', 12]])
+  assert.equal(tree.draggers.size, 0)
+})
+
+test('手势归了滚动区以后，外面的拖动不再抢', () => {
+  const scroll = (offset, horizontal = false) => Object.assign(new View(2, 'scroll'), { content: [1000, 1000], frame: [0, 0, 100, 300], offset, horizontal, behavior: {} })
+  // 里面的列表滚到顶之后，接着往下拖。
+  const inner = scroll([0, 8])
+  const sheet = gestureKit([inner, panning(3, 3)])
+  sheet.start(50, 50)
+  sheet.move(50, 60)
+  inner.offset = [0, 0]
+  sheet.move(50, 70)
+  sheet.move(50, 120)
+  assert.deepEqual(sheet.pans(), [])
+  // 列表本来就在顶上：归外面。
+  const top = gestureKit([scroll([0, 0]), panning(3, 3)])
+  top.start(50, 50)
+  top.move(50, 60)
+  assert.deepEqual(top.pans(), [[3, 0], [3, 1]])
+  // 页面已经在竖着滚，再拐成横的。
+  const page = scroll([0, 100])
+  const row = gestureKit([panning(3, 1), page])
+  row.start(50, 50)
+  row.move(50, 42)
+  page.offset = [0, 108]
+  row.move(70, 42)
+  assert.deepEqual(row.pans(), [])
+})
+
+test('里面的 PanResponder 拿到手势：外面的拖动取消，也不算点击', () => {
+  const [inner, outer] = [Object.assign(new View(2, 'view'), { events: new Set(['onTouch', 'onPress']) }), panning(3, 3)]
+  const late = gestureKit([inner, outer])
+  late.start(100, 100)
+  late.move(120, 100)
+  late.touches.blockPans(inner)
+  late.move(140, 100)
+  late.end(140, 100)
+  late.tap(140, 100)
+  assert.deepEqual(late.pans(), [[3, 0], [3, 1], [3, 3]])
+  assert.equal(late.calls.some(([name]) => name === 'onPress'), false)
+  const early = gestureKit([Object.assign(new View(2, 'view'), { events: new Set(['onTouch']) }), panning(3, 3)])
+  early.start(100, 100)
+  early.touches.blockPans(early.touches.points.get(0) && early.touches.view.view(2))
+  early.move(140, 100)
+  assert.deepEqual(early.pans(), [])
+})
+
+test('文字：两端对齐的空格、连写的零宽连接符', () => {
+  const tree = new Tree({ window: { width: 375, height: 667 }, warn() {} })
+  tree.apply([
+    ['c', 5, 'view'],
+    ['t', 5, 0, 0, 0, 0, [[0, 0, 'a b', null, 0, null, null, null, false, 4], [0, 20, 'xyz', null, 0, [[0, 3, 0]], null, null, true, null, 3], [0, 40, 'c', null, 0]], [], true, null, null, null, [[6, []]]],
+  ])
+  const [spread, linked, plain] = describe(tree.view(5), tree).r
+  assert.match(spread.s, /word-spacing:4px/)
+  assert.equal(spread.x, 'a b')
+  assert.equal(linked.x, '\u200dxyz\u200d')
+  assert.deepEqual(linked.g.map((g) => g.x), ['\u200dxyz\u200d'])
+  assert.equal(plain.x, 'c')
+  assert.doesNotMatch(plain.s, /word-spacing/)
+
+  const text = createText({ measureText: (s) => ({ width: s.length * 10 }) })
+  assert.deepEqual([...text.clusters('10px a', '', 0, 5, 'a b c', [0, 1, 2, 3, 4, 5], false)], [0, 10, 25, 35, 50, 60])
+  assert.deepEqual([...text.clusters('10px a', '', 0, 0, 'a b', [2, 3], false)], [20, 30])
+})
+
+test('引擎要的随机数：先备好再初始化；取不到时报失败', async () => {
+  const order = []
+  const memory = new WebAssembly.Memory({ initial: 1 })
+  let imports
+  const engine = new Engine({ stubs: [], gates: [], baseUrl: '' }, {
+    instantiate: async (_, given) => {
+      imports = given
+      return { instance: { exports: { memory, nsh_app_init: () => order.push('init'), nsh_alloc: () => 0, nsh_dealloc() {}, nsh_set_base_url() {} } } }
+    },
+    randomReady: async () => {
+      await new Promise((done) => setTimeout(done, 5))
+      order.push('random')
+    },
+    random: (bytes) => {
+      if (bytes.length > 4) throw new Error('用完了')
+      bytes.fill(7)
+    },
+  })
+  await engine.load()
+  assert.deepEqual(order, ['random', 'init'])
+  assert.equal(imports.env.__nsh_random_fill(16, 4), 0)
+  assert.deepEqual([...new Uint8Array(memory.buffer, 15, 6)], [0, 7, 7, 7, 7, 0])
+  assert.equal(imports.env.__nsh_random_fill(16, 5), -1)
 })

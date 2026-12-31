@@ -3,12 +3,14 @@
 // 点击用微信的 `tap`：滚动和拖动由微信判断，不会误报。
 'use strict'
 
-const { ROOT_ID, PRESSED } = require('../view/nodes.js')
+const { ROOT_ID, PRESSED, panAxes } = require('../view/nodes.js')
 
 const TAPS = ['onPress', 'onPressIn', 'onPressOut']
 const PRESSES = [...TAPS, 'onLongPress']
 const SLOP = 10
 const PAN_SLOP = 6
+/** 方向不合的拖动，走出这么远之前还可以拐过来。 */
+const PAN_TURN = 24
 const VELOCITY_MS = 100
 const DOUBLE_MS = 300
 
@@ -129,9 +131,7 @@ class Touches {
     const y = touch.clientY
     const t = this.now()
     const admits = (v) => startsAt(v.props.panActivation, x, y, this.window)
-    const pans = (v) => (v.gestures && v.gestures.pan) || v.listens('onPanStart', 'onPanEnd')
-    const pan = chain.find((v) => pans(v) && admits(v)) || null
-    const gate = chain.find((v) => v.props.panActivation && admits(v)) || null
+    const gate = chain.find((v) => v.props.panActivation && (v.events.has('onTouch') || panAxes(v)) && admits(v)) || null
     const inside = (host) => (host ? chain.slice(0, chain.indexOf(host)).filter((v) => v.kind === 'scroll') : [])
     const field = chain[0] && chain[0].kind === 'input'
     const last = this.lastTap
@@ -142,7 +142,11 @@ class Touches {
       pressure: touch.force === undefined ? 1 : touch.force,
       press, long,
       clicks: again ? last.clicks + 1 : 1,
-      pan, panScrolls: inside(pan),
+      // 开始了的拖动，和可能开始的（从里到外）。
+      pan: null,
+      pans: chain.filter((v) => panAxes(v) && admits(v)).map((v) => ({ view: v, scrolls: inside(v) })),
+      // 按下时各滚动区在哪里：动了就是微信已经在滚。
+      scrolls: chain.filter((v) => v.kind === 'scroll').map((v) => ({ view: v, from: v.offset || [0, 0] })),
       gate, gateScrolls: inside(gate), gateState: 0,
       pinch: chain.find((v) => v.gestures && (v.gestures.pinch || v.gestures.rotation)) || null,
       touchPath: chain.filter((v) => v.events.has('onTouch')).map((v) => v.id),
@@ -216,19 +220,61 @@ class Touches {
       point.moved = true
       this.release(point)
     }
-    if (!point.mode && point.pan && Math.hypot(dx, dy) > PAN_SLOP) {
-      const activation = point.pan.props.panActivation
-      let decision = activation ? decide(activation, dx, dy) : true
-      if (decision && this.scrollTakes(point.panScrolls, dx, dy)) decision = false
-      if (decision === false) point.pan = null
-      else if (decision) {
-        point.mode = 'pan'
-        this.release(point)
-        this.lock(point, point.pan)
-        this.pan(point, 0, 0, 0, [0, 0])
-      }
+    // 手指还没走开时的滚动是上一次的惯性，不算。
+    if (Math.hypot(dx, dy) <= PAN_SLOP) for (const s of point.scrolls) s.from = s.view.offset || s.from
+    if (!point.mode && Math.hypot(dx, dy) > PAN_SLOP && this.pickPan(point, dx, dy)) {
+      point.mode = 'pan'
+      this.release(point)
+      this.lock(point, point.pan)
+      this.pan(point, 0, 0, 0, [0, 0])
     }
     if (point.mode === 'pan') this.pan(point, 1, dx, dy, this.velocity(point))
+  }
+
+  /**
+   * 从里到外，第一个接这个方向的拖动（官方 `pickPan`）。选中时记在 `point.pan`。
+   * 浏览器开始滚动后会取消手势，微信不会：归了滚动区的手势，这里不再给拖动。
+   */
+  pickPan(point, dx, dy) {
+    if (point.scrolls.some(({ view, from }) => view.offset && Math.hypot(view.offset[0] - from[0], view.offset[1] - from[1]) >= 1)) point.pans = []
+    let left = false
+    for (const { view, scrolls } of point.pans) {
+      const axes = panAxes(view)
+      if (!axes) continue
+      const activation = view.props.panActivation
+      if (activation) {
+        const decision = decide(activation, dx, dy)
+        if (decision === undefined) return false
+        if (!decision) continue
+      }
+      const along = activation || (axes.x && axes.y) || (Math.abs(dx) > Math.abs(dy) ? axes.x : axes.y)
+      if (this.scrollTakes(scrolls, dx, dy)) {
+        point.pans = []
+        return false
+      }
+      if (along) {
+        point.pan = view
+        return true
+      }
+      left = true
+    }
+    if (!left || Math.hypot(dx, dy) > PAN_TURN) point.pans = []
+    return false
+  }
+
+  /** `view` 的 `PanResponder` 拿到了手势：外面的拖动不再开始，已经开始的取消。 */
+  blockPans(view) {
+    if (!view) return
+    const around = new Set(this.view.tree.chain(view).slice(1))
+    for (const point of this.points.values()) {
+      point.pans = point.pans.filter((p) => !around.has(p.view))
+      if (!point.pan || !around.has(point.pan)) continue
+      if (point.mode === 'pan') {
+        this.pan(point, 3, point.x - point.startX, point.y - point.startY, [0, 0])
+        point.mode = 'blocked'
+      }
+      point.pan = null
+    }
   }
 
   pan(point, phase, dx, dy, [vx, vy]) {
@@ -367,7 +413,7 @@ class Touches {
   endPair() {
     this.transform(2)
     this.pair = null
-    for (const p of this.points.values()) Object.assign(p, { press: null, long: null, pan: null, pinch: null, gate: null })
+    for (const p of this.points.values()) Object.assign(p, { press: null, long: null, pan: null, pans: [], pinch: null, gate: null })
   }
 
   transform(phase) {

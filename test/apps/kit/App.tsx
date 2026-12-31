@@ -1,6 +1,7 @@
 // 平台自测应用：每个按钮用一项平台能力，结果写在顶上的一行文字里。
-import { Canvas, Clipboard, colorScheme, host, Image, type JSX, List, lifecycle, mount, nativeComponent, network, openUrl, Picker, platform, Scroll, signal, Sound, Storage, Text, View, windowSize } from "nsh";
+import { Canvas, Clipboard, colorScheme, createAnimatedValue, host, Image, type JSX, List, lifecycle, mount, nativeComponent, network, openUrl, Picker, platform, Scroll, signal, Sound, Storage, Text, View, windowSize } from "nsh";
 import { AlertDialog, Button, Dialog, Input, NavPage, NavStack, Sheet, Slider } from "nsh/base";
+import { Extensions } from "nsh/extensions";
 import note from "./assets/note.txt?url";
 import star from "./assets/star.svg";
 import { nav } from "./nav";
@@ -51,6 +52,7 @@ const actions: [string, () => unknown][] = [
     const sound = await Sound.load("https://example.com/a.mp3").catch((e) => e as Error);
     return sound instanceof Error ? sound.message : "声音装好了";
   }],
+  ["扩展", () => Extensions.install("some.extension").catch((e) => `${Extensions.list().length} 个，${(e as { code: string }).code}`)],
   ["报错", () => {
     throw new Error("按钮里的错误");
   }],
@@ -69,6 +71,10 @@ function Home() {
   const dialog = signal(false);
   const meter = signal(1);
   const level = signal(20);
+  const slide = createAnimatedValue(0);
+  const slid = signal(0);
+  const pull = createAnimatedValue(0);
+  const pulled = signal(0);
   return (
     <NavPage title="首页">
       <View class="flex-1 bg-background">
@@ -92,6 +98,15 @@ function Home() {
             }} />
             <Slider value={level()} onChange={({ value }) => level.set(Number(value))} class="h-8" trackClass="h-2 rounded-full bg-muted" rangeClass="h-2 rounded-full bg-primary" thumbClass="size-5 rounded-full bg-primary" />
             <Text class="text-foreground">{`滑块 ${Math.round(level())}`}</Text>
+            <View pan={{ x: slide }} onPanEnd={(e) => slid.set(Math.round(e.value?.x ?? 0))} class="h-16 justify-center bg-muted">
+              <Text class="text-foreground">横着拖</Text>
+            </View>
+            <Text class="text-foreground">{`拖了 ${slid()}`}</Text>
+            <View pan={{ y: pull }} onPanEnd={(e) => pulled.set(Math.round(e.value?.y ?? 0))} class="h-16 justify-center bg-muted">
+              <Text class="text-foreground">竖着拖</Text>
+            </View>
+            <Text class="text-foreground">{`拉了 ${pulled()}`}</Text>
+            <View class="h-96" />
           </View>
         </Scroll>
         <Sheet open={sheet()} onOpenChange={({ open }) => sheet.set(open)} class="bg-background p-4" backdropClass="bg-black/50">

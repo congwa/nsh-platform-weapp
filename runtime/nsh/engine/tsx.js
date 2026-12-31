@@ -48,16 +48,20 @@ async function startTsx(engine, realm, load, start) {
   const reactive = scope.createReactive(call, active, values)
   const dom = scope.createDom(call, values, reactive, active, wake)
   dom.setBase(config.baseUrl)
-  const hot = scope.createHot(reactive, report)
+  const hot = scope.createHot(reactive, report, { takeHotUpdates: () => call(411, []), hotUpdate: () => call(412, []) })
   dom.setHot(hot)
-  const env = scope.createEnvironment(reactive, call, dom)
+  const env = scope.createEnvironment(reactive, call, dom, wake)
   dom.setPlatform(env.api.platform)
   const gestures = scope.createGestures(call, values, reactive, dom, active, wake)
   dom.setTouches(gestures)
   dom.rt.setup = env.setup
-  const i18n = scope.createI18n(reactive, call, env)
+  const i18n = scope.createI18n(reactive, call, env, wake)
   dom.rt.i18n = i18n.setup
-  dom.rt.font = (uri, family) => call(404, [uri, family])
+  dom.rt.font = (uri, family) => {
+    const name = call(404, [uri, family])
+    wake()
+    return name
+  }
 
   let lists
   let components
@@ -72,6 +76,7 @@ async function startTsx(engine, realm, load, start) {
     reply: (...args) => modules && modules.reply(...args),
     component: (...args) => components.component(...args),
     children: (...args) => components.children(...args),
+    typed: (...args) => components.typed(...args),
     render: (...args) => components.render(...args),
     unrender: (...args) => components.unrender(...args),
     environment: (next) => env.update(next),
@@ -117,7 +122,7 @@ async function startTsx(engine, realm, load, start) {
 
   lists = scope.createLists(call, values, reactive, dom, active, wake)
   dom.rt.list = lists.render
-  components = scope.createComponents(call, values, reactive, dom)
+  components = scope.createComponents(call, values, reactive, dom, wake)
   modules = scope.createModules(call, values, active, wake, components.make)
   for (const specifier of Object.keys(config.nativeExports || {})) {
     if (!modules.exports.has(specifier)) modules.exports.set(specifier, Object.create(null))

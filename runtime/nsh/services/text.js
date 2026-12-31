@@ -65,8 +65,13 @@ function createText(context) {
       return value
     },
     /** 每段字符（UTF-16 起止）在整行里的左右边界。 */
-    clusters(font, numeric, spacing, text, ranges, rtl) {
-      const at = (end) => width(font, text.slice(0, end), numeric) + spacing * end
+    clusters(font, numeric, spacing, wordSpacing, text, ranges, rtl) {
+      const at = (end) => {
+        const head = text.slice(0, end)
+        // 两端对齐的行，每个空格另加一段。
+        const spaces = wordSpacing ? head.split(/[ \u00a0]/).length - 1 : 0
+        return width(font, head, numeric) + spacing * end + wordSpacing * spaces
+      }
       const total = rtl ? at(text.length) : 0
       const out = new Float32Array(ranges.length)
       for (let i = 0; i < ranges.length; i += 2) {

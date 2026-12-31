@@ -4,6 +4,8 @@
 /** WXSS 环境里不可用或含义不同的写法。 */
 function adapt(css) {
   return css
+    // 引擎写给官方播放器看的注释（弹簧的参数）。
+    .replace(/\/\*[^]*?\*\//g, '')
     .replace(/overflow(-[xy])?:\s*clip/g, 'overflow$1:hidden')
     // 透明度动画：官方用注册过的自定义属性相乘，这里的关键帧直接给透明度。
     .replace(/opacity:calc\(\s*([\d.]+)\s*\*\s*var\(--nsh-ko\)\s*\)/g, 'opacity:$1')

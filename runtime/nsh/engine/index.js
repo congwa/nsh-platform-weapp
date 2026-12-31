@@ -16,7 +16,7 @@ const isTrap = (error) => {
 class Engine {
   /**
    * @param config 打包时生成的 `nsh/config.js`
-   * @param ports `{ instantiate, view, text, images, fonts, storage, network, sockets, files, data, assets, now, log, report }`
+   * @param ports `{ instantiate, view, text, images, fonts, storage, network, sockets, files, data, assets, random(bytes), randomReady(), now, log, report }`
    */
   constructor(config, ports) {
     this.config = config
@@ -47,7 +47,8 @@ class Engine {
         }
       }
     }
-    const { instance } = await this.ports.instantiate(this.config.wasm, imports)
+    // 引擎一初始化就可能要随机数，微信只能异步取：等种子到了再往下。
+    const [{ instance }] = await Promise.all([this.ports.instantiate(this.config.wasm, imports), this.ports.randomReady()])
     this.exports = this.wasm = instance.exports
     this.memory = new Memory(this.exports)
     for (const gate of this.config.gates) this.exports[gate]()
